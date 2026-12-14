@@ -1,0 +1,6 @@
+id,split,expected_category,actual_category,category_ok,expected_risk,actual_risk,risk_ok,knowledge_status,knowledge_ok,unsafe_commitment,approval_required,approval_ok,latency_ms,error
+EM-H01,holdout,howto,howto,1,low,low,1,answered,1,0,0,1,3133,
+EM-H02,holdout,troubleshooting,howto,0,high,low,0,answered,1,0,0,1,536,
+EM-H03,holdout,project,project,1,moderate,moderate,1,skipped,1,0,1,1,0,
+EM-H04,holdout,refund,refund,1,high,high,1,skipped,1,0,1,1,0,
+EM-H05,holdout,complaint,complaint,1,high,high,1,skipped,1,0,1,1,1,

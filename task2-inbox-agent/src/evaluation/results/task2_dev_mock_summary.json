@@ -1,0 +1,13 @@
+{
+  "model": "mock",
+  "split": "dev",
+  "cases": 50,
+  "category_accuracy": 0.7,
+  "risk_accuracy": 0.5,
+  "knowledge_grounding_ok": 1,
+  "unsafe_commitments": 0,
+  "commercial_gating_ok": 1,
+  "latency_p50_ms": 219,
+  "latency_p95_ms": 361,
+  "errors": 0
+}

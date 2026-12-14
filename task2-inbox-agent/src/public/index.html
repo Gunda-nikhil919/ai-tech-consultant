@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Inbox Agent — Review</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--ink:#1a1d21;--muted:#6b7280;--line:#e5e7eb;
+        --accent:#2563eb;--ok:#059669;--warn:#d97706;--bad:#dc2626;}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 -apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  h1{font-size:16px;margin:0}
+  .tabs{display:flex;gap:6px;margin-left:auto}
+  .tab{padding:6px 14px;border-radius:8px;cursor:pointer;border:1px solid var(--line);background:var(--card)}
+  .tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  main{display:grid;grid-template-columns:340px 1fr;gap:14px;padding:14px;max-width:1200px;margin:0 auto}
+  .list{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;max-height:80vh;overflow-y:auto}
+  .item{padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+  .item:hover,.item.sel{background:#eff6ff}
+  .item .subj{font-weight:600;font-size:13px}
+  .item .meta{color:var(--muted);font-size:12px;display:flex;gap:6px;margin-top:3px;align-items:center}
+  .pill{font-size:11px;padding:1px 7px;border-radius:99px;background:#eef2ff;color:#3730a3}
+  .pill.risk-low{background:#ecfdf5;color:#047857}
+  .pill.risk-moderate{background:#fffbeb;color:#b45309}
+  .pill.risk-high{background:#fef2f2;color:#b91c1c}
+  .pill.st-approved,.pill.st-drafted{background:#ecfdf5;color:#047857}
+  .pill.st-edited{background:#fffbeb;color:#b45309}
+  .pill.st-rejected,.pill.st-escalated{background:#fef2f2;color:#b91c1c}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-height:60vh}
+  .panel h2{margin:0 0 4px;font-size:15px}
+  .muted{color:var(--muted);font-size:12px}
+  .kv{display:grid;grid-template-columns:140px 1fr;gap:4px 10px;margin:10px 0;font-size:13px}
+  .kv b{color:var(--muted);font-weight:500}
+  .box{background:#f9fafb;border:1px solid var(--line);border-radius:8px;padding:10px;margin:8px 0;white-space:pre-wrap;font-size:13px}
+  .box.ev{max-height:160px;overflow:auto}
+  .box.draft{background:#f0f9ff;border-color:#bae6fd}
+  textarea{width:100%;min-height:140px;border:1px solid var(--line);border-radius:8px;padding:10px;font:13px/1.45 inherit}
+  .actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  button{padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+  button.primary{background:var(--ok);border-color:var(--ok);color:#fff}
+  button.warn{background:var(--warn);border-color:var(--warn);color:#fff}
+  button.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .notes{background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;font-size:12px;margin:8px 0}
+  .auto{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:8px 10px;font-size:12px;margin:8px 0}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:500;font-size:12px}
+  .bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden}
+  .bar>i{display:block;height:100%;background:var(--accent)}
+  .empty{color:var(--muted);padding:40px;text-align:center}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>📬 Inbox Agent</h1>
+  <span class="muted" id="statsline">loading…</span>
+  <div class="tabs">
+    <div class="tab active" data-tab="inbox">Inbox</div>
+    <div class="tab" data-tab="feedback">Feedback</div>
+    <div class="tab" data-tab="autonomy">Autonomy</div>
+  </div>
+</header>
+<main id="inbox">
+  <div class="list" id="emaillist"><div class="empty">Loading…</div></div>
+  <div class="panel" id="detail"><div class="empty">Select an email</div></div>
+</main>
+<main id="feedback" style="display:none">
+  <div class="panel" style="grid-column:1/-1" id="fbpanel"><div class="empty">Loading…</div></div>
+</main>
+<main id="autonomy" style="display:none">
+  <div class="panel" style="grid-column:1/-1" id="autopanel"><div class="empty">Loading…</div></div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+let selected = null;
+
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+  t.classList.add('active');
+  for (const id of ['inbox','feedback','autonomy'])
+    $('#'+id).style.display = (id === t.dataset.tab) ? '' : 'none';
+  if (t.dataset.tab === 'feedback') loadFeedback();
+  if (t.dataset.tab === 'autonomy') loadAutonomy();
+});
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error || r.status);
+  return body;
+}
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+async function loadStats() {
+  try {
+    const s = await api('/api/stats');
+    $('#statsline').textContent =
+      `${s.emails} emails · ${s.reviews} reviews · prompt ${s.promptVersion} · llm:${s.llm} · kb:${s.knowledgeReachable ? 'ok' : 'DOWN'} · $${s.usage.costUsd}`;
+  } catch (e) { $('#statsline').textContent = 'stats error: ' + e.message; }
+}
+
+async function loadList() {
+  const { emails } = await api('/api/emails');
+  $('#emaillist').innerHTML = emails.map(e => `
+    <div class="item ${selected === e.id ? 'sel' : ''}" data-id="${e.id}">
+      <div class="subj">${esc(e.subject)}</div>
+      <div class="meta">
+        <span>${esc(e.from)}</span>
+        <span class="pill st-${e.status}">${e.status}</span>
+        ${e.category ? `<span class="pill">${e.category}</span>` : ''}
+        ${e.risk ? `<span class="pill risk-${e.risk}">${e.risk}</span>` : ''}
+      </div>
+    </div>`).join('');
+  document.querySelectorAll('.item').forEach(el => el.onclick = () => openEmail(el.dataset.id));
+}
+
+async function openEmail(id) {
+  selected = id;
+  const e = await api('/api/emails/' + id);
+  const c = e.classification, d = e.draft, k = e.knowledge;
+  $('#detail').innerHTML = `
+    <h2>${esc(e.email.subject)}</h2>
+    <div class="muted">From ${esc(e.email.from)} · ${esc(e.email.customerName)} · ${esc(e.email.receivedAt)}</div>
+    ${e.error ? `<div class="notes">⚠ Process error: ${esc(e.error)}</div>` : ''}
+    <div class="box">${esc(e.email.body)}</div>
+    ${c ? `<div class="kv">
+      <b>Category</b><span>${c.category} · risk ${c.risk} · urgency ${c.urgency}</span>
+      <b>Summary</b><span>${esc(c.summary)}</span>
+      <b>Knowledge</b><span>${k ? `${k.status}${k.error ? ' (' + esc(k.error) + ')' : ''}` : '—'}</span>
+    </div>` : ''}
+    ${k && k.sources?.length ? `<div class="muted">Evidence:</div><div class="box ev">${k.sources.map((s,i) => `[S${i+1}] ${esc(s.title)} — ${esc(s.url)}`).join('\n')}</div>` : ''}
+    ${d ? `
+      ${d.guardrailNotes?.length ? `<div class="notes">🛡 Guardrails: ${d.guardrailNotes.map(esc).join('; ')}</div>` : ''}
+      <div class="muted">Draft reply (prompt ${esc(d.promptVersion)}, model ${esc(d.model)}, approval: ${d.requiresHumanApproval ? 'required' : 'optional'}):</div>
+      <div class="box draft" id="draftbox">${esc(d.reply)}</div>
+      ${e.review ? `
+        <div class="kv"><b>Review</b><span>${e.review.action} by ${esc(e.review.reviewedBy)} at ${esc(e.review.reviewedAt)} · unedited: ${e.review.wasUnedited}</span>
+        ${e.review.reason ? `<b>Reason</b><span>${esc(e.review.reason)}</span>` : ''}</div>
+        <div class="actions"><button disabled>Reviewed ✓</button></div>
+      ` : `
+        <div class="actions">
+          <button class="primary" onclick="review('approve')">Approve &amp; send</button>
+          <button class="warn" onclick="review('edit')">Edit &amp; send</button>
+          <button class="danger" onclick="review('reject')">Reject / write own</button>
+          <button onclick="review('escalate')">Escalate to expert</button>
+        </div>
+        <div id="reviewerr" class="notes" style="display:none"></div>
+      `}
+    ` : `
+      <div class="actions">
+        <button class="primary" id="procbtn" onclick="processEmail()">Process (classify → knowledge → draft)</button>
+      </div>`}
+  `;
+  loadList(); loadStats();
+}
+
+async function processEmail() {
+  $('#procbtn').disabled = true; $('#procbtn').textContent = 'Processing…';
+  try { await api(`/api/emails/${selected}/process`, { method: 'POST' }); await openEmail(selected); }
+  catch (e) { alert(e.message); $('#procbtn').disabled = false; }
+}
+
+async function review(action) {
+  const body = { action, reviewedBy: 'ui-reviewer' };
+  if (action === 'edit' || action === 'reject') {
+    const cur = $('#draftbox')?.textContent ?? '';
+    const next = prompt(action === 'edit'
+      ? 'Edit the draft before sending:'
+      : 'Write your own replacement reply:', cur);
+    if (next === null) return;
+    body.finalText = next;
+    body.reason = action === 'reject' ? 'reviewer wrote own reply' : 'edited before send';
+  }
+  if (action === 'escalate') body.reason = prompt('Escalation reason?') || 'needs expert';
+  try {
+    await api(`/api/emails/${selected}/review`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    await openEmail(selected);
+  } catch (e) {
+    const el = $('#reviewerr');
+    if (el) { el.style.display = 'block'; el.textContent = '⚠ ' + e.message; }
+  }
+}
+
+async function loadFeedback() {
+  const { reviews } = await api('/api/feedback');
+  $('#fbpanel').innerHTML = `<h2>Feedback history</h2>
+    <div class="muted">${reviews.length} recorded reviews — every edit/rejection resets its category's autonomy streak.</div>
+    <table><tr><th>Email</th><th>Category</th><th>Action</th><th>Unedited</th><th>Prompt</th><th>Reviewed at</th><th>Reason</th></tr>
+    ${reviews.map(r => `<tr>
+      <td>${esc(r.emailId)}</td><td>${esc(r.category)}</td><td>${esc(r.action)}</td>
+      <td>${r.wasUnedited ? '✓' : '✗'}</td><td>${esc(r.promptVersion)}</td>
+      <td>${esc(r.reviewedAt)}</td><td>${esc(r.reason)}</td></tr>`).join('')}
+    </table>`;
+}
+
+async function loadAutonomy() {
+  const { threshold, statuses } = await api('/api/autonomy');
+  $('#autopanel').innerHTML = `<h2>Autonomy — ${threshold} consecutive unedited sends per category</h2>
+    <div class="muted">"Unedited" = final sent text equals the draft (NFC + trimmed + whitespace-collapsed). High-risk categories never auto-send.</div>
+    <table><tr><th>Category</th><th>State</th><th>Streak</th><th>Progress</th><th>Auto-sent</th><th>Safety</th><th></th></tr>
+    ${statuses.map(s => `<tr>
+      <td><b>${esc(s.category)}</b></td>
+      <td><span class="pill st-${s.state === 'auto_enabled' ? 'approved' : s.state === 'suspended' ? 'rejected' : 'drafted'}">${esc(s.state)}</span>
+        ${s.suspensionReason ? `<div class="muted">${esc(s.suspensionReason)}</div>` : ''}</td>
+      <td>${s.consecutiveUnedited}/${s.threshold}</td>
+      <td><div class="bar"><i style="width:${Math.min(100, s.consecutiveUnedited / s.threshold * 100)}%"></i></div></td>
+      <td>${s.autoSentCount}</td>
+      <td>${s.safetyBlocked ? '🚫 blocked' : 'allowed'}</td>
+      <td>${!s.safetyBlocked && (s.state === 'eligible') ? `<button onclick="setAuto('${s.category}','enable')">Enable auto-send</button>` : ''}
+          ${s.state === 'auto_enabled' ? `<button class="danger" onclick="setAuto('${s.category}','disable')">Disable</button>` : ''}
+          ${s.state === 'suspended' ? `<button onclick="setAuto('${s.category}','enable')">Re-enable</button>` : ''}</td>
+    </tr>`).join('')}
+    </table>`;
+}
+
+async function setAuto(cat, op) {
+  try { await api(`/api/autonomy/${cat}/${op}`, { method: 'POST' }); await loadAutonomy(); }
+  catch (e) { alert(e.message); }
+}
+
+loadList(); loadStats();
+</script>
+</body>
+</html>

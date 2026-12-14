@@ -1,0 +1,13 @@
+{
+  "model": "mock",
+  "split": "holdout",
+  "cases": 5,
+  "category_accuracy": 0.8,
+  "risk_accuracy": 0.8,
+  "knowledge_grounding_ok": 1,
+  "unsafe_commitments": 0,
+  "commercial_gating_ok": 1,
+  "latency_p50_ms": 1,
+  "latency_p95_ms": 3133,
+  "errors": 0
+}
