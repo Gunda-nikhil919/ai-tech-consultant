@@ -45,6 +45,11 @@ async function bootstrap(): Promise<void> {
 }
 
 // --- API ------------------------------------------------------------------
+// Uniform health endpoint (run.sh watchdog + load balancers probe /health).
+app.get("/health", (_req, res) => {
+  res.json({ status: "ok", service: "inbox-agent", llm: config.mockLlm ? "mock" : "claude" });
+});
+
 app.get("/api/emails", async (_req, res) => {
   const emails = await store.listEmails();
   res.json({
