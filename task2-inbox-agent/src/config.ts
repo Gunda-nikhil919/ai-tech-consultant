@@ -1,4 +1,34 @@
 /** Environment-driven configuration. Secrets never hard-coded. */
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// Load the repository-root .env (no dotenv dependency; real env vars win).
+try {
+  const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+  const envFile = join(repoRoot, ".env");
+  if (existsSync(envFile)) {
+    for (const line of readFileSync(envFile, "utf8").split(/\r?\n/)) {
+      const m =
+        /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(line);
+      if (!m || m[1] === undefined || m[2] === undefined) continue;
+      let value = m[2].trim();
+      if (
+        value.length >= 2 &&
+        ((value.startsWith('"') && value.endsWith('"')) ||
+          (value.startsWith("'") && value.endsWith("'")))
+      ) {
+        value = value.slice(1, -1);
+      }
+      if (value !== "" && process.env[m[1]] === undefined) {
+        process.env[m[1]] = value;
+      }
+    }
+  }
+} catch {
+  /* .env is optional */
+}
+
 export const config = {
   port: Number(process.env.PORT ?? 3000),
   // 127.0.0.1 not "localhost": IPv6 ::1 resolution can hang when the

@@ -9,6 +9,20 @@ import os
 from pathlib import Path
 
 
+def _load_repo_env() -> None:
+    """Load the repository-root .env if present (real env vars win)."""
+    try:
+        from dotenv import load_dotenv
+    except ImportError:  # dotenv optional — env vars still work
+        return
+    repo_env = Path(__file__).resolve().parents[2] / ".env"
+    if repo_env.is_file():
+        load_dotenv(repo_env, override=False)
+
+
+_load_repo_env()
+
+
 def _env(name: str, default: str) -> str:
     return os.environ.get(name, default)
 
