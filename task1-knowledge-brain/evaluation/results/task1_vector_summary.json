@@ -1,0 +1,13 @@
+{
+  "cases": 22,
+  "status_accuracy": 0.864,
+  "answer_keyword_support": 0.889,
+  "abstention_correct": 0.25,
+  "retrieval_hit_rate": 0.722,
+  "citation_rate": 1.0,
+  "image_evidence_rate": 1.0,
+  "latency_p50_ms": 119.8,
+  "latency_p95_ms": 231.5,
+  "cost_usd_total": 0,
+  "csv": "/home/user/ai-tech-consultant/task1-knowledge-brain/evaluation/results/task1_vector.csv"
+}

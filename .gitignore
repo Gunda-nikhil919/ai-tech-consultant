@@ -1,0 +1,28 @@
+# secrets
+.env
+*.env
+!.env.example
+
+# runtime data (crawled corpus, stores, images) — regenerate with run.sh/seed
+task1-knowledge-brain/data/
+task2-inbox-agent/data/store.json*
+task3-meeting-to-scope/data/
+*.db
+*.db-wal
+*.db-shm
+
+# logs & pids
+.run/
+*.log
+nohup.out
+
+# deps / build
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+.vite/
+
+# eval outputs are committed selectively (summaries yes, raw CSVs optional)
+# evaluation/results/ stays tracked — it IS the evidence

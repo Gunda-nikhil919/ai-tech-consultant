@@ -1,0 +1,13 @@
+{
+  "cases": 22,
+  "status_accuracy": 0.864,
+  "answer_keyword_support": 1.0,
+  "abstention_correct": 0.25,
+  "retrieval_hit_rate": 0.778,
+  "citation_rate": 0.955,
+  "image_evidence_rate": 1.0,
+  "latency_p50_ms": 101.7,
+  "latency_p95_ms": 165.9,
+  "cost_usd_total": 0,
+  "csv": "/home/user/ai-tech-consultant/task1-knowledge-brain/evaluation/results/task1_bm25.csv"
+}
