@@ -9,6 +9,7 @@ Design rules enforced here (guide Step 1.8):
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 import uuid
@@ -80,7 +81,11 @@ async def answer_question(req: QueryRequest) -> QueryResponse:
             latency_ms=(time.perf_counter() - started) * 1000,
         )
 
-    hits = index.search(req.question, top_k=req.top_k, mode=req.strategy)
+    # Run the (CPU-bound, lock-guarded) search off the event loop so
+    # concurrent clients don't queue behind one query.
+    hits = await asyncio.to_thread(
+        index.search, req.question, top_k=req.top_k, mode=req.strategy
+    )
     if not hits:
         return QueryResponse(
             request_id=request_id,
