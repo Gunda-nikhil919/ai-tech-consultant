@@ -1,0 +1,8 @@
+{
+  "cases": 32,
+  "passed": 32,
+  "score": 1.0,
+  "latency_meeting_a_ms": 656,
+  "latency_meeting_c_ms": 273,
+  "model": "mock"
+}

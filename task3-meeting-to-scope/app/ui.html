@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Meeting to Scope</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--ink:#1a1d21;--muted:#6b7280;--line:#e5e7eb;
+        --accent:#7c3aed;--ok:#059669;--warn:#d97706;--bad:#dc2626;}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 -apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+  h1{font-size:16px;margin:0}
+  .muted{color:var(--muted);font-size:12px}
+  main{max-width:1200px;margin:0 auto;padding:14px;display:grid;gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+  .card h2{margin:0 0 8px;font-size:15px}
+  textarea{width:100%;min-height:180px;border:1px solid var(--line);border-radius:8px;padding:10px;font:12px/1.5 ui-monospace,Menlo,monospace}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  button{padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  select,input{padding:8px;border:1px solid var(--line);border-radius:8px;font:13px inherit}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:500;font-size:12px}
+  .pill{font-size:11px;padding:1px 7px;border-radius:99px;background:#eef2ff;color:#3730a3;white-space:nowrap}
+  .pill.ok{background:#ecfdf5;color:#047857}.pill.warn{background:#fffbeb;color:#b45309}
+  .pill.bad{background:#fef2f2;color:#b91c1c}.pill.info{background:#eff6ff;color:#1d4ed8}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}}
+  .box{background:#f9fafb;border:1px solid var(--line);border-radius:8px;padding:10px;white-space:pre-wrap;font-size:13px;max-height:300px;overflow:auto}
+  .tot{display:flex;gap:18px;margin:8px 0;font-size:13px}
+  .tot b{display:block;font-size:18px}
+  .add{background:#eff6ff}.mod{background:#fffbeb}.rem{background:#fef2f2}.oos{background:#faf5ff}
+  #status{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1>📋 Meeting → Scope</h1>
+  <span class="muted" id="health">…</span>
+  <div class="row" style="margin-left:auto">
+    <button onclick="loadProjects()">Refresh projects</button>
+  </div>
+</header>
+<main>
+  <div class="card">
+    <h2>1 · Transcript</h2>
+    <div class="row">
+      <label>Load preset:
+        <select id="preset" onchange="loadPreset()">
+          <option value="">— choose —</option>
+        </select>
+      </label>
+      <label>Label <input id="label" value="Client meeting" size="22"/></label>
+      <label>Date <input id="mdate" type="date" value="2026-11-18"/></label>
+      <label>Follow-up of project
+        <select id="followup"><option value="">(new project)</option></select>
+      </label>
+      <button class="primary" id="runbtn" onclick="runPipeline()">▶ Run pipeline</button>
+    </div>
+    <p id="status">Paste a transcript or choose a preset. Pipeline: extraction → feasibility (Knowledge Brain) → scope → estimate → proposal.</p>
+    <textarea id="transcript" placeholder="Maya: Thanks for joining…"></textarea>
+  </div>
+
+  <div class="card" id="result" style="display:none">
+    <h2>2 · Result <span class="muted" id="projline"></span></h2>
+    <div class="row">
+      <button onclick="tab('reqs')" id="t-reqs">Requirements</button>
+      <button onclick="tab('scope')" id="t-scope">Scope &amp; estimate</button>
+      <button onclick="tab('proposal')" id="t-proposal">Proposal</button>
+      <button onclick="tab('changes')" id="t-changes">Change report</button>
+      <span style="flex:1"></span>
+      <button class="ok" id="approveBtn" onclick="approveScope()" style="display:none">✔ Approve scope (human)</button>
+    </div>
+    <div id="pane-reqs"></div>
+    <div id="pane-scope" style="display:none"></div>
+    <div id="pane-proposal" style="display:none"></div>
+    <div id="pane-changes" style="display:none"></div>
+  </div>
+
+  <div class="card">
+    <h2>3 · Projects</h2>
+    <div id="projects" class="muted">Loading…</div>
+  </div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let current = null;
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.detail?.[0]?.msg || body.detail || r.status);
+  return body;
+}
+
+async function init() {
+  try {
+    const h = await api('/health');
+    $('#health').textContent = `llm:${h.llm} · knowledge:${h.knowledge_brain}`;
+  } catch (e) { $('#health').textContent = 'health error'; }
+  const files = await api('/transcripts');
+  const sel = $('#preset');
+  for (const f of files) {
+    const o = document.createElement('option');
+    o.value = f.file; o.textContent = f.file;
+    sel.appendChild(o);
+  }
+  await loadProjects();
+}
+
+async function loadPreset() {
+  const file = $('#preset').value;
+  if (!file) return;
+  const r = await fetch('/transcripts/' + file);
+  if (!r.ok) return;
+  const text = await r.text();
+  $('#transcript').value = text;
+  $('#label').value = file.replace('.md','').replace(/_/g,' ');
+}
+
+async function loadProjects() {
+  const projects = await api('/projects');
+  const box = $('#projects');
+  if (!projects.length) { box.textContent = 'No projects yet.'; }
+  else {
+    box.innerHTML = '<table><tr><th>ID</th><th>Name</th><th>Meetings</th><th>Status</th><th>Scope approval</th></tr>' +
+      projects.map(p => `<tr><td>${esc(p.id)}</td><td>${esc(p.name)}</td><td>${p.meetings}</td>
+        <td><span class="pill info">${esc(p.status)}</span></td>
+        <td>${p.scope_approval ? `<span class="pill ok">v${p.scope_approval.version} by ${esc(p.scope_approval.by)}</span>` : '<span class="pill warn">pending</span>'}</td></tr>`).join('') + '</table>';
+  }
+  const sel = $('#followup');
+  sel.innerHTML = '<option value="">(new project)</option>' +
+    projects.map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.id)})</option>`).join('');
+}
+
+async function runPipeline() {
+  const text = $('#transcript').value.trim();
+  if (text.length < 50) { $('#status').textContent = '⚠ Transcript too short.'; return; }
+  $('#runbtn').disabled = true;
+  $('#status').textContent = 'Running agent team… (staged extraction → KB feasibility → scope → estimate → proposal)';
+  try {
+    const follow = $('#followup').value;
+    const url = '/pipeline/run' + (follow ? `?followup_of=${encodeURIComponent(follow)}` : '');
+    const res = await api(url, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ label: $('#label').value, meeting_date: $('#mdate').value, text }),
+    });
+    current = res;
+    render(res);
+    $('#status').textContent = `✔ Done — ${res.extraction.requirements.length} requirements, ` +
+      `${res.feasibility.length} feasibility checks, ${res.estimate.tasks.length} estimate tasks.`;
+    loadProjects();
+  } catch (e) {
+    $('#status').textContent = '⚠ ' + e.message;
+  } finally { $('#runbtn').disabled = false; }
+}
+
+function tab(name) {
+  for (const t of ['reqs','scope','proposal','changes']) {
+    $('#pane-' + t).style.display = t === name ? '' : 'none';
+    $('#t-' + t).style.fontWeight = t === name ? '800' : '600';
+  }
+}
+
+function render(r) {
+  $('#result').style.display = '';
+  $('#projline').textContent = `project ${r.project_id} · meeting ${r.meeting_id}`;
+
+  const fmap = Object.fromEntries(r.feasibility.map(f => [f.requirement_id, f]));
+  const cls = {existing_configuration:'ok', existing_feature_limited:'warn',
+               custom_development:'bad', needs_clarification:'info'};
+  $('#pane-reqs').innerHTML = `<table><tr><th>ID</th><th>Requirement</th><th>Status</th><th>Priority</th><th>Feasibility</th><th>Source</th></tr>` +
+    r.extraction.requirements.map(q => {
+      const f = fmap[q.id] || {};
+      return `<tr><td>${esc(q.id)}</td><td>${esc(q.description)}</td>
+        <td><span class="pill ${q.status==='confirmed'?'ok':'warn'}">${esc(q.status)}</span></td>
+        <td>${esc(q.priority)}</td>
+        <td><span class="pill ${cls[f.classification]||'info'}">${esc(f.classification||'?')}</span>
+            <div class="muted">${esc((f.note||'').slice(0,140))}</div></td>
+        <td class="muted">${esc((q.source||'').slice(0,60))}</td></tr>`;
+    }).join('') + '</table>';
+
+  const e = r.estimate;
+  $('#pane-scope').innerHTML = `
+    <div class="box"><b>Objective:</b> ${esc(r.scope.objective)}
+<b>Problem:</b> ${esc(r.scope.problem)}
+<b>Solution:</b> ${esc(r.scope.solution)}
+<b>Deliverables:</b>
+${r.scope.deliverables.map(d => ' • ' + d.name + ' — ' + d.description).join('\n')}
+<b>Exclusions:</b> ${r.scope.exclusions.join('; ')}
+<b>Assumptions:</b> ${r.scope.assumptions.join('; ')}
+<b>Open questions:</b> ${r.scope.open_questions.join('; ')}</div>
+    <div class="tot">
+      <div>Low<b>${e.total_low_h} h</b></div>
+      <div>Likely<b>${e.total_likely_h} h</b></div>
+      <div>High<b>${e.total_high_h} h</b></div>
+      <div>Contingency<b>${e.contingency_pct}%</b></div>
+      <div>Rate<b>${r.proposal.pricing.hourly_rate} ${r.proposal.pricing.currency}/h</b></div>
+      <div>Indicative<b>${r.proposal.pricing.indicative_likely} ${r.proposal.pricing.currency}</b></div>
+    </div>
+    <table><tr><th>Task</th><th>Covers</th><th>Low</th><th>Likely</th><th>High</th><th>Conf.</th><th>Assumptions</th></tr>
+    ${e.tasks.map(t => `<tr><td>${esc(t.task)}</td><td class="muted">${esc((t.requirement_ids||[]).join(', '))}</td>
+      <td>${t.low_h}</td><td>${t.likely_h}</td><td>${t.high_h}</td>
+      <td><span class="pill ${t.confidence==='high'?'ok':t.confidence==='low'?'bad':'warn'}">${esc(t.confidence)}</span></td>
+      <td class="muted">${esc(t.assumptions)}</td></tr>`).join('')}</table>`;
+
+  const p = r.proposal;
+  $('#pane-proposal').innerHTML = `<div class="box"><b>${esc(p.title)}</b>
+
+${esc(p.executive_summary)}
+
+<b>Scope:</b> ${esc(p.scope_summary)}
+<b>Timeline:</b> ~${p.timeline_weeks} weeks
+<b>Pricing:</b> ${esc(p.pricing.model)} · ${p.pricing.hourly_rate} ${esc(p.pricing.currency)}/h · indicative ${p.pricing.indicative_low}–${p.pricing.indicative_high} ${esc(p.pricing.currency)} (${esc(p.pricing.note)})
+<b>Client responsibilities:</b> ${p.client_responsibilities.join('; ')}
+<b>Exclusions:</b> ${p.exclusions.join('; ')}
+<b>Risks:</b> ${p.risks.join('; ')}
+<b>Next steps:</b> ${esc(p.next_steps)}</div>`;
+
+  const cr = r.change_report;
+  if (cr) {
+    const badge = {added:'info', modified:'warn', removed:'bad', out_of_scope:'', unchanged:'ok'};
+    $('#pane-changes').innerHTML = `<p><b>${esc(cr.summary)}</b></p>
+      <table><tr><th>Change</th><th>ID</th><th>Requirement</th><th>Detail</th></tr>
+      ${cr.items.filter(i => i.kind !== 'unchanged' || true).map(i => `<tr class="${i.kind==='added'?'add':i.kind==='modified'?'mod':i.kind==='removed'?'rem':i.kind==='out_of_scope'?'oos':''}">
+        <td><span class="pill ${badge[i.kind]||''}">${esc(i.kind)}</span></td>
+        <td>${esc(i.requirement_id)}</td><td>${esc(i.description)}</td>
+        <td class="muted">${esc(i.detail)}</td></tr>`).join('')}</table>`;
+    $('#t-changes').style.display = '';
+  } else {
+    $('#t-changes').style.display = 'none';
+  }
+
+  $('#approveBtn').style.display = '';
+  $('#approveBtn').disabled = false;
+  $('#approveBtn').textContent = '✔ Approve scope (human)';
+  tab('reqs');
+}
+
+async function approveScope() {
+  if (!current) return;
+  const who = prompt('Your name (human reviewer):', 'reviewer');
+  if (!who) return;
+  try {
+    await api(`/projects/${current.project_id}/approve`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({artifact:'scope', version:1, approved_by:who}),
+    });
+    $('#approveBtn').textContent = '✔ Approved by ' + who;
+    $('#approveBtn').disabled = true;
+    loadProjects();
+  } catch (e) { alert(e.message); }
+}
+
+init();
+</script>
+</body>
+</html>

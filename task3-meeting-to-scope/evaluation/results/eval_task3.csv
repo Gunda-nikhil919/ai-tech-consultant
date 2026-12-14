@@ -1,0 +1,33 @@
+id,check,passed,detail
+SC-001,extraction_produces_requirements,1,3 requirements
+SC-002,every_requirement_has_source_ref,1,
+SC-003,requirement_ids_unique_sequential,1,
+SC-004,feasibility_covers_all_requirements,1,3/3
+SC-005,feasibility_classes_valid,1,
+SC-006,kb_error_degrades_to_needs_clarification,1,documented: no-evidence => human review (never invented facts)
+SC-007,scope_has_deliverables,1,
+SC-008,scope_has_exclusions_and_open_questions,1,
+SC-009,estimate_ranges_ordered,1,10.0/17.0/28.0
+SC-010,estimate_task_count_plausible,1,3 tasks
+SC-011,every_task_has_confidence,1,
+SC-012,proposal_pricing_is_hourly_not_fixed,1,
+SC-013,proposal_has_summary_and_next_steps,1,
+SC-014,first_meeting_has_no_change_report,1,
+SC-015,pipeline_latency_recorded,1,656ms
+SC-016,followup_joins_same_project,1,
+SC-017,followup_produces_change_report,1,
+SC-018,new_requirement_flagged_added,1,"{'removed', 'out_of_scope', 'unchanged', 'added'}"
+SC-019,dropped_work_flagged_removed,1,
+SC-020,new_work_flagged_out_of_scope,1,
+SC-021,undiscussed_baseline_items_unchanged,1,
+SC-022,change_report_has_summary,1,"vs baseline v0: +1 added, ~0 modified, -4 removed, 1 out-of-scope flag(s)"
+SC-023,differ_detects_added,1,
+SC-024,differ_flags_added_as_out_of_scope,1,
+SC-025,differ_detects_removed,1,
+SC-026,differ_no_false_changes_on_identical,1,
+SC-027,silence_is_not_removal,1,
+SC-028,differ_detects_modified_priority_or_desc,1,
+SC-029,no_approval_before_human_action,1,
+SC-030,approval_rejects_unknown_version,1,
+SC-031,approval_recorded_with_reviewer,1,
+SC-032,duplicate_approval_blocked,1,
