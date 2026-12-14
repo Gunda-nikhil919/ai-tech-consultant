@@ -26,3 +26,7 @@ __pycache__/
 
 # eval outputs are committed selectively (summaries yes, raw CSVs optional)
 # evaluation/results/ stays tracked — it IS the evidence
+
+task2-inbox-agent/data/emails.json
+task3-meeting-to-scope/transcripts/
+

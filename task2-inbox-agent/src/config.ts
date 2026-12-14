@@ -47,10 +47,10 @@ export const config = {
   knowledgeRetries: Number(process.env.KNOWLEDGE_RETRIES ?? 2),
   storePath:
     process.env.INBOX_STORE_PATH ??
-    new URL("../data/store.json", import.meta.url).pathname,
+    fileURLToPath(new URL("../data/store.json", import.meta.url)),
   datasetPath:
     process.env.INBOX_DATASET_PATH ??
-    new URL("../data/emails.json", import.meta.url).pathname,
+    fileURLToPath(new URL("../data/emails.json", import.meta.url)),
   autonomyThreshold: Number(process.env.AUTO_SEND_THRESHOLD ?? 20),
   /** USD per MTok for cost reporting (keep in sync with EVALS.md). */
   pricing: {
